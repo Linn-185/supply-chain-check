@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>供應鏈管理完整度檢核平台</title>
+<meta name="claude:search" content="產業永續課程用的檢核工具。上傳一間上市櫃公司的永續報告書與碳盤查報告書（PDF、Word、Excel、PowerPoint、文字檔），依課程講義直接分析供應鏈管理完整度與範疇一二三排放量，不需要 AI；多間公司可勾選比較。也可稱為ESG供應鏈評分表、報告書分析器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 版面：公司選擇列固定在每個分頁最上方；檢核頁先上傳、再看摘要、最後逐題確認 */
+:root{
+  --bg:#f2f5f6; --panel:#ffffff; --ink:#18262b; --muted:#5b6b72; --line:#d9e1e4;
+  --accent:#0d5c63; --accent-soft:#dcedee;
+  --good:#1f7a4d; --warn:#b36b00; --bad:#b3372f;
+  --good-bg:#e0f1e7; --warn-bg:#fbeed5; --bad-bg:#f8e1de;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a1d; --panel:#16252a; --ink:#e4eef0; --muted:#98aab0; --line:#2b3f45;
+    --accent:#5cc2c9; --accent-soft:#1c3a3f;
+    --good:#58c58c; --warn:#e3a54b; --bad:#ef8279;
+    --good-bg:#16372a; --warn-bg:#3b2d14; --bad-bg:#3d1f1c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a1d; --panel:#16252a; --ink:#e4eef0; --muted:#98aab0; --line:#2b3f45;
+  --accent:#5cc2c9; --accent-soft:#1c3a3f;
+  --good:#58c58c; --warn:#e3a54b; --bad:#ef8279;
+  --good-bg:#16372a; --warn-bg:#3b2d14; --bad-bg:#3d1f1c;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.6}
+h1,h2,h3{text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+.top h1{font-size:24px;font-weight:700;letter-spacing:.01em}
+.top p{margin:4px 0 14px;color:var(--muted);max-width:66ch}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:10px 16px;cursor:pointer;color:var(--muted);font-weight:500}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.note{background:var(--warn-bg);border-left:4px solid var(--warn);padding:10px 12px;border-radius:4px;font-size:13.5px;margin-bottom:16px}
+.note.info{background:var(--accent-soft);border-left-color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.cbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.cbar select{width:auto;min-width:12em;max-width:100%;font-weight:700}
+.fields{display:flex;flex-wrap:wrap;gap:10px}
+.fields label{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--muted);flex:1 1 180px;min-width:0}
+input[type=text],input[type=number],select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 8px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:38px}
+.score-big{font-family:var(--font-num);font-size:38px;font-weight:500;line-height:1}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:700}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill.none{background:var(--accent-soft);color:var(--muted)}
+.tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:4px;font-size:11.5px;background:var(--accent-soft);color:var(--accent);font-weight:500;vertical-align:1px}
+.tag.user{background:var(--good-bg);color:var(--good)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.dims{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.dimrow{display:grid;grid-template-columns:9em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:13.5px}
+.dimrow .v{font-family:var(--font-num);text-align:right}
+.dimrow button{all:unset;cursor:pointer;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.sec{margin-top:18px}
+.sec>h2{font-size:17px;margin-bottom:2px}
+.sec>.src{color:var(--muted);font-size:12.5px;margin-bottom:8px}
+.item{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 16px}
+@media (max-width:760px){.item{grid-template-columns:minmax(0,1fr)}}
+.item .q{display:flex;gap:8px}
+.item .id{font-family:var(--font-num);color:var(--accent);font-weight:500;flex:none;width:2.4em}
+.item .q small{display:block;color:var(--muted);font-size:12.5px}
+.rate{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.rate label{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer;font-size:13.5px;background:var(--bg)}
+.rate label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.rate input{accent-color:var(--accent)}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr);gap:6px}
+@media (max-width:760px){.ev{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-weight:700;color:var(--muted);font-size:12.5px}
+td.n,th.n{text-align:right;font-family:var(--font-num)}
+.scroll{overflow-x:auto}
+.cell{display:inline-block;min-width:3.8em;text-align:center;padding:2px 6px;border-radius:4px;font-family:var(--font-num)}
+.cell.good{background:var(--good-bg);color:var(--good)}
+.cell.warn{background:var(--warn-bg);color:var(--warn)}
+.cell.bad{background:var(--bad-bg);color:var(--bad)}
+.cell.none{color:var(--muted)}
+.gap{display:grid;grid-template-columns:3em minmax(0,1fr);gap:2px 8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.gap .id{font-family:var(--font-num);color:var(--accent)}
+.gap .fix{color:var(--muted);font-size:12.5px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:6px 14px;cursor:pointer;font-weight:500}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.sm{padding:3px 10px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend span{display:flex;align-items:center;gap:5px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel)}
+.kpi .l{font-size:12.5px;color:var(--muted)}
+.kpi .v{font-family:var(--font-num);font-size:22px;font-weight:500}
+.cin{min-width:5.5em}
+.cname{min-width:9em}
+.flagtxt{font-size:12.5px;color:var(--muted)}
+.small{font-size:12.5px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;background:var(--bg)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop b{display:block;margin-bottom:2px}
+.files{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.files li{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.status{margin-top:8px;font-size:13px;min-height:1.4em}
+.status.err{color:var(--bad)}
+.stack{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--line);min-width:120px}
+.stack i{display:block;height:100%}
+.sel{display:flex;flex-direction:column;gap:4px}
+.sel label{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;background:var(--bg)}
+.sel label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.sel .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.sel input{accent-color:var(--accent);width:16px;height:16px}
+details>summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.io textarea{min-height:90px;font-family:var(--font-num);font-size:12.5px}
+.rt{display:inline-block;min-width:2.2em;text-align:center;border-radius:4px;font-family:var(--font-num);font-size:12.5px;padding:0 4px}
+.rt.r2{background:var(--good-bg);color:var(--good)}
+.rt.r1{background:var(--warn-bg);color:var(--warn)}
+.rt.r0{background:var(--bad-bg);color:var(--bad)}
+.rt.rn{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>供應鏈管理完整度檢核平台</h1>
+    <p>上傳一間公司的永續報告書與碳盤查報告書，平台依課程講義（W4、W6–W8）直接分析供應鏈管理完整度與排放量；多間公司可到「公司比較」勾選對照。</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="功能">
+    <button class="tab" role="tab" data-tab="assess" aria-selected="true">供應鏈完整度檢核</button>
+    <button class="tab" role="tab" data-tab="carbon" aria-selected="false">碳盤查試算</button>
+    <button class="tab" role="tab" data-tab="compare" aria-selected="false">公司比較</button>
+  </div>
+
+  <main id="view"></main>
+</div>
+
+<script>
+/* ===== 評分準則：題目依課程講義整理；k = 關鍵字組（第一組為核心詞，其餘為佐證詞組），g=1 表示核心詞太泛用 ===== */
+function K(){ return Array.prototype.slice.call(arguments); }
+var DIMS = [
+ {k:'A', name:'承諾與治理', src:'W6 UNGC 管理模型「承諾」、第2章商業案例、第6章角色與責任', items:[
+  {id:'A1', q:'有公開的供應鏈永續政策或願景，經最高層核准，並說明商業理由', s:'第2章', fix:'補上由董事會或最高管理層核准的供應鏈永續政策，寫明至少遵守國際公認的人權、勞工與環境標準。',
+   kw:K(['供應鏈永續','永續供應鏈','供應鏈管理政策','責任採購','供應鏈政策','永續採購','supply chain sustainability','responsible sourcing','sustainable procurement'],['董事會','最高管理','核准','承諾','願景','政策聲明'],['人權','勞工','環境','國際'])},
+  {id:'A2', q:'有董事會或高層監督，並設跨部門委員會或專責單位', s:'第6章（例：HP 供應鏈委員會每月開會）', fix:'設立跨部門（採購、法遵、人資、環安衛、永續）的供應鏈永續委員會，向高層定期報告。', g:1,
+   kw:K(['供應鏈','採購'],['委員會','專責','小組','跨部門'],['董事會','監督','報告'])},
+  {id:'A3', q:'採購人員的績效目標與永續目標一致（評分卡把永續與品質、交期、成本、服務並列）', s:'第6章、W6 QDCS', fix:'把永續指標納入採購評分卡，避免最後一刻改單、壓縮交期等內部不一致傳導給供應商。',
+   kw:K(['採購人員','採購績效','評分卡','scorecard','採購目標','供應商評分'],['永續','ESG'],['交期','品質','成本','績效考核'])},
+  {id:'A4', q:'政策依據國際規範，並指名所用規範（如 UNGC、ILO、UN 商業與人權指導原則、ISO 26000、SA8000、ISO 20400）', s:'第3章、W6 ISO 26000', fix:'在政策中列出所依據的國際規範，不另創標準。',
+   kw:K(['UNGC','全球契約','ISO 26000','SA8000','ISO 20400','ILO','國際勞工','RBA','責任商業聯盟','商業與人權','UNGPs','OECD'],['供應商','供應鏈'],['依循','遵循','參照','依據'])}
+ ]},
+ {k:'B', name:'供應商行為準則', src:'W6 第3章 建立供應鏈永續期望', items:[
+  {id:'B1', q:'有供應商行為準則，並涵蓋人權與勞工、環境、反貪腐三大領域', s:'第3章', fix:'準則補齊三大領域：人權勞工（強迫勞動、童工、工時、薪資、結社、職安衛）、環境（化學物質、溫室氣體、能源、水、廢棄物）、反貪腐。',
+   kw:K(['供應商行為準則','供應商行為守則','供應商管理準則','supplier code of conduct','供應商守則','行為準則'],['人權','勞工','強迫勞動','童工'],['環境','碳','廢棄物'],['反貪腐','賄賂','誠信','廉潔'])},
+  {id:'B2', q:'準則納入合約、訂單或報價要求，供應商簽署承諾並定期重新承諾', s:'第3章（CEO 或首席採購官信函最有效）', fix:'把準則寫進合約條款與 RFP，要求供應商簽署並每年重新承諾。',
+   kw:K(['簽署','承諾書','切結','合約條款','契約','聲明書'],['供應商'],['行為準則','準則','守則'],['每年','年度','定期'])},
+  {id:'B3', q:'要求供應商把期望延伸到自己的供應基礎（次級供應商）', s:'第3章', fix:'在準則加入向下層層推廣的條款，並說明如何確認。',
+   kw:K(['次級供應商','二階供應商','第二階','下游供應商','tier 2','tier-2','供應商的供應商'],['供應商'],['要求','推廣','落實'])},
+  {id:'B4', q:'準則要求供應商設置知情的工作場所與申訴機制', s:'第3章', fix:'要求供應商建立工人申訴管道，並公開說明。',
+   kw:K(['申訴','檢舉','吹哨','whistleblow','grievance'],['供應商'],['保密','匿名','報復','信箱','專線'])},
+  {id:'B5', q:'與同業或產業聯合準則的關係有說明（採用但補足未涵蓋風險）', s:'第3章、第7章', fix:'說明採用的產業準則（如 RBA 一類）與自身補充項目。',
+   kw:K(['RBA','責任商業聯盟','產業準則','聯合準則','RSCI','Responsible Business Alliance','EICC'],['供應商','準則'],['採用','依循','參照'])}
+ ]},
+ {k:'C', name:'描繪與風險優先排序', src:'W6 第4章 確定範圍', items:[
+  {id:'C1', q:'有供應鏈地圖，並盡量看到第一層以外（次級供應商、原料來源）', s:'第4章 描繪', fix:'公開供應商家數、地區分布，並說明追蹤到第幾層。',
+   kw:K(['供應鏈地圖','供應鏈盤點','供應商盤點','供應商地區','supply chain map','供應鏈圖','供應商分布','採購地區'],['第一階','一階','二階','次級','上游'],['家','國家','地區'])},
+  {id:'C2', q:'用外部風險資料做篩選（國家、產業、採購類別、支出；如貪污認知指數、世銀治理指標）', s:'第4章 優先順序', fix:'說明風險篩選的資料來源與篩選條件（高風險地區、最大支出、營運關鍵且無替代）。',
+   kw:K(['風險評估','風險篩選','風險鑑別','risk assessment','風險識別'],['供應商','供應鏈'],['國家','地區','產業','類別','採購金額','支出'],['貪污','治理指標','CPI','衝突礦產','高風險'])},
+  {id:'C3', q:'有風險評估方法（發生可能性 × 嚴重性），人權風險以對利害關係人的影響衡量', s:'第4章 風險矩陣（例：ArcelorMittal 2×2）', fix:'提出風險矩陣或等價方法，並標出嚴重或不可逆的「紅旗」議題。',
+   kw:K(['風險矩陣','可能性','發生機率','嚴重性','嚴重程度','衝擊程度','risk matrix','紅旗'],['供應商','供應鏈'],['人權','利害關係人'])},
+  {id:'C4', q:'供應商分級，並處理關鍵且單一來源的投入', s:'第4章（例：Epson 五級）、W6 延伸討論題2', fix:'說明供應商分級標準，對單一來源關鍵品項訂替代方案或備援。',
+   kw:K(['供應商分級','分級管理','關鍵供應商','重要供應商','高風險供應商','critical supplier','供應商分類','單一來源','替代供應商'],['標準','依據','評估','篩選'],['備援','替代','風險'])},
+  {id:'C5', q:'風險辨識時諮詢利害關係人（含可能受影響的群體）', s:'第4章、第2章', fix:'揭露利害關係人溝通對象與方式，含工會、NGO、受影響社群。', g:1,
+   kw:K(['利害關係人'],['供應商','供應鏈'],['溝通','諮詢','議合','工會','NGO','社區'])}
+ ]},
+ {k:'D', name:'供應商評估、稽核與改善', src:'W6 第5章 與供應商互動（六步循環）', items:[
+  {id:'D1', q:'新供應商簽約前有篩選（自我評估問卷或資格審查）', s:'第5章 自我評估、稽核用途', fix:'說明新供應商導入前的永續篩選條件與否決標準。',
+   kw:K(['新供應商','潛在供應商','供應商評選','供應商篩選','供應商評鑑','新進供應商','導入前'],['永續','ESG','社會責任','環境'],['問卷','自評','審查','評估'])},
+  {id:'D2', q:'有稽核機制（內部、第二方或第三方），並說明涵蓋比例與依據的標準', s:'第5章 稽核、SMETA', fix:'揭露稽核家數占關鍵供應商的比例，以及採用的稽核方法。',
+   kw:K(['稽核','審核','查核','audit','現場評鑑','實地'],['供應商'],['第三方','第二方','SMETA','VAP','獨立'],['家','比例','涵蓋','%','％'])},
+  {id:'D3', q:'稽核品質有保障（獨立於管理層、工人隨機訪談、查證資料、不過度依賴合規稽核）', s:'第5章 有效稽核條件', fix:'說明稽核員資格、工人訪談方式、如何防止雙重帳冊與造假。',
+   kw:K(['工人訪談','員工訪談','隨機','不預警','稽核員','稽核人員'],['稽核','查核','audit'],['獨立','資格','訓練','保密'])},
+  {id:'D4', q:'有糾正措施流程（整改計畫、期限、後果；終止關係為最後手段）', s:'第5章 糾正', fix:'揭露不符合事項的處理流程、整改完成率，以及零容忍項目。',
+   kw:K(['矯正','改善計畫','改善措施','缺失','不符合','整改','corrective','輔導改善'],['供應商'],['期限','時程','追蹤','複查','終止','停止交易','汰除'])},
+  {id:'D5', q:'有能力建設與激勵（培訓、優選供應商、增加訂單、融資或共同分擔成本）', s:'第5章 激勵、能力建設（例：Levi Strauss × IFC）', fix:'補充培訓與激勵措施，說明如何從「通過或不通過」轉向協助建立管理系統。',
+   kw:K(['培訓','輔導','能力建設','教育訓練','優良供應商','優選','獎勵','表揚','研討會','工作坊','融資','capacity building'],['供應商'],['永續','ESG','減碳','社會責任'])},
+  {id:'D6', q:'供應商員工或第三方可使用的申訴與檢舉機制', s:'第5章 賦權工人、SA8000 管理系統', fix:'公開申訴管道、保密與零報復承諾，以及處理案件數。',
+   kw:K(['申訴機制','申訴管道','檢舉','吹哨','grievance','whistleblow','申訴信箱'],['供應商','工人','員工'],['保密','匿名','零報復','不報復'])},
+  {id:'D7', q:'關鍵原物料有可追溯性做法，或說明採用的替代方案', s:'W6 可追溯性七步驟', fix:'指出關鍵商品與追溯方式，若不適合追溯，說明替代方案（夥伴關係、在地培訓等）。',
+   kw:K(['可追溯','追溯','traceab','履歷','溯源','原料來源'],['原物料','原料','關鍵','礦'],['系統','驗證','認證','盡職調查'])}
+ ]},
+ {k:'E', name:'碳盤查與供應鏈碳管理', src:'W4 ISO 14064-1、ISO 14067、範疇一至三', items:[
+  {id:'E1', q:'組織型碳盤查依 ISO 14064-1 或 GHG Protocol，並揭露範疇一與範疇二', s:'W4 碳盤查', fix:'揭露盤查標準、組織邊界、基準年、範疇一與二排放量。',
+   kw:K(['ISO 14064','14064-1','GHG Protocol','溫室氣體盤查','碳盤查','溫室氣體排放'],['範疇一','範疇1','scope 1','scope1','範疇二','範疇2','scope 2'],['組織邊界','基準年','營運控制','股權'])},
+  {id:'E2', q:'揭露範疇三（含上游供應鏈）的類別與估算方法', s:'W4 範疇一至三', fix:'列出範疇三涵蓋類別與未納入原因，並說明計算方法。',
+   kw:K(['範疇三','範疇3','scope 3','scope3','價值鏈排放'],['類別','上游','採購','運輸','商務旅行','員工通勤','廢棄物'],['tCO2e','公噸','噸CO2e','排放量'])},
+  {id:'E3', q:'說明數據來源分級（一級數據、特定廠址數據、二級數據）與排放係數來源', s:'W4 數據分級', fix:'標示各項目所用數據等級與係數出處、年份。',
+   kw:K(['排放係數','活動數據','一級數據','二級數據','特定廠址','係數來源','碳係數','emission factor'],['環境部','IEA','Ecoinvent','資料庫','IPCC','公告','年度'],['數據品質','資料來源'])},
+  {id:'E4', q:'有第三方查證，並說明保證等級（有限或合理）', s:'W4 查驗技術規範', fix:'取得 ISO 14064-3 或同等查證，揭露保證等級與查證範圍。',
+   kw:K(['查證','確信','保證','verification','assurance','14064-3'],['有限','合理','limited','reasonable'],['SGS','BSI','DNV','勤業','安永','資誠','KPMG','Deloitte','PwC','TUV','查證聲明','查證機構'])},
+  {id:'E5', q:'揭露不確定性、排除門檻（0.5%）、顯著性門檻（3%）等重大性設定', s:'W4 查驗技術規範', fix:'說明重大性判斷、排除項目與不確定性評估。',
+   kw:K(['不確定性','重大性','排除門檻','顯著性','uncertainty','materiality threshold','實質性'],['排放','盤查','溫室氣體'],['評估','說明','揭露'])},
+  {id:'E6', q:'要求或協助供應商提供產品碳足跡（ISO 14067）或碳排資料；供應商無資料時有透明的替代估算', s:'W4 重中之重（CBAM、美國 CCA 看產品碳足跡）', fix:'說明對供應商的資料要求、輔導，以及缺資料時採用的資料庫與敏感性分析。',
+   kw:K(['產品碳足跡','碳足跡','ISO 14067','14067','PCF','carbon footprint','CBAM','碳邊境'],['供應商'],['要求','提供','輔導','數據','資料'])},
+  {id:'E7', q:'有供應鏈減碳目標或行動，並與採購決策連結', s:'W4、W6 內部績效目標', fix:'設定供應商減碳目標與追蹤指標，納入供應商選擇與評分。',
+   kw:K(['供應商減碳','供應鏈減碳','供應商碳','供應商溫室氣體','範疇三減量','範疇3減量','supplier decarbon','供應商淨零','供應商節能'],['目標','承諾','計畫','輔導'],['採購','選擇','評分','遴選'])}
+ ]},
+ {k:'F', name:'目標、追蹤與績效', src:'W6 第8章 目標、追蹤與溝通績效', items:[
+  {id:'F1', q:'有供應商績效目標（如完成整改計畫的供應商數、稽核涵蓋率）並逐年追蹤', s:'第8章 供應商績效目標', fix:'設定可量化的供應商目標與年度達成率。',
+   kw:K(['績效目標','KPI','目標值','達成率','改善完成率','覆蓋率','涵蓋率'],['供應商'],['稽核','永續','ESG','簽署','評估'],['%','％','家'])},
+  {id:'F2', q:'有內部績效目標（如受過永續培訓的採購人員比例、支出比例給高績效供應商）', s:'第8章 內部績效目標', fix:'揭露採購人員永續培訓比例等內部指標。', g:1,
+   kw:K(['採購人員','採購團隊','採購同仁','採購部門'],['永續','ESG','社會責任','培訓','教育訓練'],['比例','%','％','人次','時數'])},
+  {id:'F3', q:'指標標準化，並使用或說明資料平台（如 EcoVadis、Sedex 等）', s:'第8章 供應商資料平台', fix:'說明供應商資料蒐集方式與平台，以及如何驗證資料。',
+   kw:K(['EcoVadis','Sedex','CDP供應鏈','CDP Supply','供應商平台','供應商管理系統','供應商資料庫','供應商問卷'],['供應商'],['永續','ESG','評級','評鑑'])},
+  {id:'F4', q:'管理層或董事會定期收到供應鏈永續進度報告', s:'第8章 如何使用數據', fix:'說明向董事會或高層報告的頻率與內容。', g:1,
+   kw:K(['董事會','高階','管理階層','管理審查','經營階層'],['供應鏈','供應商','採購'],['報告','季','定期','每年','審議'])}
+ ]},
+ {k:'G', name:'揭露與外部保證', src:'W6 第8章、ISO 26000、W4 防漂綠', items:[
+  {id:'G1', q:'永續報告書或官網有專章說明供應鏈管理，並採用 GRI 等框架', s:'第8章（現行為 GRI Standards）', fix:'在報告書增列供應鏈章節，對照 GRI 相關揭露項目。',
+   kw:K(['GRI','永續報告','ESG報告','SASB','TCFD','IFRS S1','IFRS S2'],['供應鏈','供應商','採購'],['章節','揭露','指標','308','414','204'])},
+  {id:'G2', q:'揭露供應鏈量化績效（稽核數、不符合事項數、改善完成率、供應商家數與占比）', s:'第8章', fix:'提供逐年的供應鏈績效數字，而非只描述政策。', g:1,
+   kw:K(['供應商'],['稽核','評估','評鑑','查核'],['家','比例','%','％','件','項','完成率'],['不符合','缺失','改善'])},
+  {id:'G3', q:'報告經第三方保證或外部審核', s:'第8章 外部審核', fix:'取得第三方保證，並說明保證範圍包含供應鏈章節。',
+   kw:K(['第三方保證','獨立保證','確信','assurance','保證意見','有限確信','AA1000','ISAE 3000','核證'],['永續報告','報告書','ESG'],['供應鏈','供應商'])},
+  {id:'G4', q:'進度報告公開（如 UNGC 的 COP 或同等年度進度溝通）', s:'第8章 COP', fix:'發布年度進度溝通，說明各原則的進展。',
+   kw:K(['COP','Communication on Progress','進度報告','全球契約','UNGC','年度進展'],['簽署','參與','公開'],['溝通','原則','進展'])},
+  {id:'G5', q:'揭露法規遵循與盡職調查（如衝突礦產、供應鏈盡職審查相關法規）及發現的重大事件', s:'第2章法規驅動、W11 防漂綠', fix:'說明適用法規與盡職調查程序，並誠實揭露重大不符事件與處理結果。',
+   kw:K(['衝突礦產','盡職調查','供應鏈盡職','現代奴役','Modern Slavery','Dodd','1502','CMRT','RMI','負責任礦產','EUDR','毀林','強迫勞動'],['法規','規範','遵循','符合'],['事件','違規','案件','揭露','風險'])}
+ ]}
+];
+var ALL = []; DIMS.forEach(function(d){ d.items.forEach(function(it){ it.dim=d.k; ALL.push(it); }); });
+var BYID = {}; ALL.forEach(function(i){ BYID[i.id]=i; });
+var PAL = ['#0d7c8a','#c2571a','#6b4fb3','#2e8b3d','#b3372f','#9a7b00','#c23a84','#4a5d6b'];
+var RATE = [{v:0,t:'未揭露'},{v:1,t:'部分揭露'},{v:2,t:'完整揭露'}];
+var GRADES = ['一級','特定廠址','二級','估算','報告揭露'];
+var BY_LABEL = {kw:'關鍵字初評', ai:'Claude 初評', user:'人工確認'};
+
+/* ===== 狀態（報告全文只留在記憶體，不存檔） ===== */
+function newCompany(id, name){ return {id:id, name:name, note:'', nameAuto:true, files:[], cfiles:[], r:{}, carbon:{year:'', rows:[]}}; }
+function newState(){ return {tab:'assess', active:'c1', sel:[], next:2, cos:[newCompany('c1','公司 1')]}; }
+var S = newState();
+var CTEXTS = {};          // 碳盤查報告書文字（只在記憶體）
+var TEXTS = {};           // 公司 id -> [{file, loc, text, n}]
+try { var saved = localStorage.getItem('scm-check-v2'); if(saved){ var p=JSON.parse(saved); if(p && p.cos && p.cos.length) S=p; } } catch(e){}
+function fixState(){ if(S.tab==='io') S.tab='assess'; S.cos.forEach(function(c){ if(!c.cfiles) c.cfiles=[]; if(!c.files) c.files=[]; c.carbon=c.carbon||{year:'',rows:[]}; c.carbon.rows=c.carbon.rows.filter(function(r){return !r.ex;}); if(c.nameAuto==null) c.nameAuto=!c.name||/^公司 \d+$/.test(c.name); }); }
+fixState();
+var hot = window.claude && window.claude.hot;
+if(hot && hot.snapshot){ hot.snapshot(function(){ return S; }); }
+function save(){ try{ localStorage.setItem('scm-check-v2', JSON.stringify(S)); }catch(e){} }
+function C(){ var c=S.cos.filter(function(x){return x.id===S.active;})[0]; if(!c){ c=S.cos[0]; S.active=c.id; } return c; }
+function colorOf(id){ var i=S.cos.findIndex(function(x){return x.id===id;}); return PAL[(i<0?0:i)%PAL.length]; }
+
+/* ===== 工具 ===== */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function norm(s){ return String(s).toLowerCase().replace(/\s+/g,''); }
+function getR(c,id){ var x=c.r[id]; return x&&x.v!=null?x.v:null; }
+function dimScore(c,dk){
+  var pts=0,rated=0,n=0;
+  ALL.forEach(function(i){ if(i.dim!==dk) return; n++; var v=getR(c,i.id); if(v!=null){rated++;pts+=v;} });
+  return {pts:pts,rated:rated,n:n,pct:rated?Math.round(pts/(2*rated)*100):null};
+}
+function allScore(c){
+  var pts=0,rated=0;
+  ALL.forEach(function(i){ var v=getR(c,i.id); if(v!=null){rated++;pts+=v;} });
+  return {pts:pts,rated:rated,n:ALL.length,pct:rated?Math.round(pts/(2*rated)*100):null};
+}
+function level(p){
+  if(p==null) return {t:'尚未評估',c:'none'};
+  if(p>=80) return {t:'大致完善',c:'good'};
+  if(p>=60) return {t:'尚有缺口',c:'warn'};
+  if(p>=40) return {t:'明顯待補',c:'bad'};
+  return {t:'嚴重不足',c:'bad'};
+}
+function cellCls(p){ if(p==null) return 'none'; return p>=80?'good':(p>=50?'warn':'bad'); }
+function fmt(x,d){ return (x==null||isNaN(x))?'--':x.toLocaleString('en-US',{maximumFractionDigits:d==null?2:d,minimumFractionDigits:d==null?2:d}); }
+
+/* ===== 檔案讀取（PDF、Word、Excel、PowerPoint、文字、網頁） ===== */
+var LIBS={};
+function loadLib(url){
+  if(LIBS[url]) return LIBS[url];
+  LIBS[url]=new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=res; s.onerror=function(){ rej(new Error('無法載入解析套件')); }; document.head.appendChild(s); });
+  return LIBS[url];
+}
+var URL_PDF='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+var URL_PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+var URL_ZIP='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+var URL_XLSX='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+function splitChunks(file, loc, text, size){
+  var out=[], paras=String(text).split(/\n+/), buf='', k=0;
+  function flush(){ if(buf.trim()){ k++; out.push({file:file, loc:loc||('片段 '+k), text:buf.trim()}); } buf=''; }
+  paras.forEach(function(p){ buf+=(buf?'\n':'')+p; if(buf.length>=(size||700)) flush(); });
+  flush();
+  if(loc===undefined) out.forEach(function(o,i){ o.loc='片段 '+(i+1); });
+  return out;
+}
+function xmlText(x){
+  return x.replace(/<\/w:p>|<\/a:p>/g,'\n').replace(/<w:tab\/>/g,' ').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'");
+}
+async function extractFile(file, onProg){
+  var name=file.name, ext=(name.split('.').pop()||'').toLowerCase(), chunks=[];
+  if(ext==='pdf'){
+    await loadLib(URL_PDF);
+    var lib=window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc=URL_PDFW;
+    var doc=await lib.getDocument({data:await file.arrayBuffer(), isEvalSupported:false}).promise;
+    var np=Math.min(doc.numPages,500);
+    for(var i=1;i<=np;i++){
+      var pg=await doc.getPage(i), tc=await pg.getTextContent(), t='';
+      tc.items.forEach(function(it){ t+=it.str+(it.hasEOL?'\n':' '); });
+      splitChunks(name,'第 '+i+' 頁',t,1400).forEach(function(c){ chunks.push(c); });
+      if(onProg && i%10===0) onProg('讀取 PDF 第 '+i+' / '+np+' 頁');
+    }
+    if(doc.numPages>np) chunks.push({file:name,loc:'提醒',text:'（檔案超過 500 頁，只讀取前 500 頁）'});
+  } else if(ext==='docx'){
+    await loadLib(URL_ZIP);
+    var z=await JSZip.loadAsync(await file.arrayBuffer());
+    var f=z.file('word/document.xml'); if(!f) throw new Error('不是有效的 Word 檔案');
+    splitChunks(name,undefined,xmlText(await f.async('string'))).forEach(function(c){ chunks.push(c); });
+  } else if(ext==='pptx'){
+    await loadLib(URL_ZIP);
+    var zp=await JSZip.loadAsync(await file.arrayBuffer());
+    var names=Object.keys(zp.files).filter(function(n){return /^ppt\/slides\/slide\d+\.xml$/.test(n);}).sort(function(a,b){return parseInt(a.match(/\d+/)[0])-parseInt(b.match(/\d+/)[0]);});
+    for(var j=0;j<names.length;j++){
+      var tx=xmlText(await zp.file(names[j]).async('string'));
+      splitChunks(name,'第 '+(j+1)+' 張',tx,1400).forEach(function(c){ chunks.push(c); });
+    }
+  } else if(ext==='xlsx'||ext==='xls'||ext==='csv'){
+    await loadLib(URL_XLSX);
+    var wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    wb.SheetNames.forEach(function(sn){
+      var csv=XLSX.utils.sheet_to_csv(wb.Sheets[sn]);
+      splitChunks(name,'工作表 '+sn,csv,900).forEach(function(c){ chunks.push(c); });
+    });
+  } else if(ext==='html'||ext==='htm'){
+    var doc2=new DOMParser().parseFromString(await file.text(),'text/html');
+    doc2.querySelectorAll('script,style,noscript').forEach(function(n){ n.remove(); });
+    splitChunks(name,undefined,doc2.body?doc2.body.textContent:'').forEach(function(c){ chunks.push(c); });
+  } else if(['txt','md','json','rtf','log'].indexOf(ext)>=0){
+    splitChunks(name,undefined,await file.text()).forEach(function(c){ chunks.push(c); });
+  } else {
+    throw new Error('不支援 .'+ext+'（支援 PDF、Word、Excel、PowerPoint、CSV、網頁、文字檔）');
+  }
+  chunks.forEach(function(c){ c.n=norm(c.text); });
+  return chunks;
+}
+
+/* ===== 關鍵字初評與段落檢索 ===== */
+function retrieve(item, chunks, k){
+  var kw=item.kw, core=kw[0].map(norm), secs=kw.slice(1).map(function(g){return g.map(norm);}), arr=[];
+  chunks.forEach(function(ch){
+    var ch0=core.filter(function(t){return ch.n.indexOf(t)>=0;});
+    if(!ch0.length) return;
+    var sm=secs.map(function(g){ return g.some(function(t){return ch.n.indexOf(t)>=0;}); });
+    var sc=sm.filter(Boolean).length;
+    arr.push({ch:ch, score:3+ch0.length*0.5+sc*2, sec:sc, mask:sm, term:ch0[0]});
+  });
+  arr.sort(function(a,b){return b.score-a.score;});
+  return arr.slice(0,k||4);
+}
+/* ===== 內部品質基準（不顯示在畫面上）：每個構面期待報告出現哪些「做得好」的訊號 ===== */
+var SIG={
+  num:{t:'量化數據',re:/\d+(?:\.\d+)?\s*(?:%|％|家|件|人次|小時|時數|次|項|萬|億|噸)/},
+  target:{t:'明確目標',re:/目標|2030|2040|2050|達成率|KPI|基準年|淨零/i},
+  time:{t:'時程或頻率',re:/每年|年度|每季|每月|定期|20\d\d\s*年|逐年/},
+  verify:{t:'第三方或查證',re:/第三方|獨立|查證|確信|保證|認證|驗證|SGS|BSI|DNV|ISO|AA1000|ISAE/i},
+  action:{t:'具體作法與追蹤',re:/改善|矯正|追蹤|複查|輔導|培訓|處置|終止|獎勵|措施|稽核|辦理/},
+  scope:{t:'涵蓋範圍',re:/全部|所有|100\s*(?:%|％)|涵蓋|範疇|關鍵供應商|一階|二階|次級|全球|各廠/}
+};
+var BENCH={A:['scope','time','action'],B:['scope','time','action'],C:['num','scope','action'],D:['num','verify','action','time'],E:['num','verify','time','scope'],F:['num','target','time'],G:['num','verify','time','scope']};
+var VAGUE=/持續|致力|重視|努力|期許|積極|落實|秉持|承諾將|不斷|強化/g;
+function qualityOf(item, top){
+  /* 嚴格版：每個訊號必須出現在同一段落（前兩名相關段落擇優），不能東拼西湊；只有空泛用語沒有具體內容要扣分 */
+  var exp=BENCH[item.dim]||[], best=null;
+  top.slice(0,2).forEach(function(t){
+    var tx=t.ch.text, hit=[], miss=[];
+    exp.forEach(function(k){ (SIG[k].re.test(tx)?hit:miss).push(k); });
+    var vg=(tx.match(VAGUE)||[]).length, q=exp.length?Math.round(hit.length/exp.length*100):null;
+    if(q!=null && vg>=2 && hit.length<=1) q=Math.max(0,q-25);
+    if(!best || (q||0)>(best.q||0)) best={q:q,miss:miss};
+  });
+  return best||{q:null,miss:exp.slice()};
+}
+function qLevel(p){ if(p==null) return {t:'尚無資料',c:'none'}; if(p>=80) return {t:'做得好',c:'good'}; if(p>=55) return {t:'普通',c:'warn'}; return {t:'偏薄弱',c:'bad'}; }
+function qScore(c,dk){
+  var s=0,n=0; ALL.forEach(function(i){ if(dk&&i.dim!==dk) return; var r=c.r[i.id]; var rated=r&&r.v!=null; if(rated){ n++; if(r.v>=1&&r.q!=null) s+=r.q*(r.v===2?1:0.6); } });   /* 沒寫的項目品質以 0 計，避免只寫少數項目就拿高分 */
+  return n?Math.round(s/n):null;
+}
+function scanItem(item, chunks){
+  var top=retrieve(item,chunks,4);
+  if(!top.length) return {v:0, ev:'已讀取的文字中找不到相關詞彙', src:''};
+  var union=[]; top.slice(0,3).forEach(function(t){ t.mask.forEach(function(m,i){ if(m) union[i]=true; }); });
+  var u=union.filter(Boolean).length, b=top[0], v;
+  if(item.g && u===0) return {v:0, ev:'只出現泛用詞，未見相關說明', src:''};
+  v = (b.sec>=2 || u>=3) ? 2 : 1;
+  var t=b.ch.text.replace(/\s+/g,' '), idx=t.toLowerCase().indexOf(b.term); if(idx<0) idx=0;
+  var ql=qualityOf(item,top);
+  if(v===2 && ql.q!=null && ql.q<60) v=1;   // 嚴格基準：有寫但缺量化、查證等具體內容，不算完整揭露
+  return {v:v, q:ql.q, miss:ql.miss, ev:'「…'+t.slice(Math.max(0,idx-30), idx+110)+'…」（原文摘錄）', src:b.ch.file+' '+b.ch.loc};
+}
+function applyScan(c){
+  var chunks=TEXTS[c.id]||[], n=0;
+  ALL.forEach(function(it){
+    var cur=c.r[it.id]; if(cur && cur.by==='user') return;
+    var s=scanItem(it,chunks); c.r[it.id]={v:s.v, q:s.q, miss:s.miss, ev:s.ev, src:s.src, by:'kw'}; n++;
+  });
+  return n;
+}
+
+/* ===== 版面 ===== */
+var view=document.getElementById('view');
+function render(){
+  document.querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.tab===S.tab?'true':'false'); });
+  if(S.tab==='assess') renderAssess();
+  else if(S.tab==='compare') renderCompare();
+  else if(S.tab==='carbon') renderCarbon();
+}
+document.querySelector('.tabs').addEventListener('click',function(e){
+  var b=e.target.closest('.tab'); if(!b) return; S.tab=b.dataset.tab; save(); render(); window.scrollTo(0,0);
+});
+function companyBar(){
+  var c=C();
+  var h='<div class="cbar"><label class="small" for="co-pick">目前公司</label><select id="co-pick">'+S.cos.map(function(x){ return '<option value="'+x.id+'"'+(x.id===c.id?' selected':'')+'>'+esc(x.name||'未命名')+'</option>'; }).join('')+'</select><button class="btn ghost sm" id="co-add">＋ 新增公司</button>';
+  if(S.cos.length>1) h+='<button class="btn ghost sm" id="co-del">刪除這間公司</button>';
+  return h+'</div>';
+}
+
+/* ----- 檢核頁 ----- */
+var MSG={s:'',c:''};
+function filesHtml(list,kind,store,c){
+  return (list||[]).map(function(f,i){ return '<li><span>'+esc(f.name)+' <span class="small">（'+f.segs+' 段'+(store[c.id]?'':'，文字已不在記憶體，需重新上傳才能重新分析')+'）</span></span><button class="btn ghost sm" data-rmfile="'+i+'" data-kind="'+kind+'">移除</button></li>'; }).join('');
+}
+function renderAssess(){
+  var c=C(), has=c.files.length>0||allScore(c).rated>0;
+  var h=companyBar();
+  h+='<section class="panel"><div class="fields"><label>公司名稱（上傳報告書後自動帶入，可修改）<input type="text" id="f-name" value="'+esc(c.name)+'"></label><label>備註（選填：報告年度、網址或其他想記的事）<input type="text" id="f-note" value="'+esc(c.note)+'"></label></div></section>';
+  h+='<section class="panel sec"><h2>上傳這間公司的永續報告書</h2><div class="src">支援 PDF、Word、Excel、CSV、PowerPoint、網頁與文字檔，可一次選多個檔案。分析在你的瀏覽器裡完成，檔案不會上傳；掃描圖片型的 PDF 讀不出文字。</div>';
+  h+='<div class="drop" id="drop" data-kind="s"><b>把檔案拖到這裡，或</b><input type="file" id="file-in" multiple accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.html,.htm,.txt,.md,.json" style="display:none"><button class="btn" id="pick">選擇檔案</button></div>';
+  h+='<ul class="files">'+filesHtml(c.files,'s',TEXTS,c)+'</ul><div class="status" id="ustat">'+esc(MSG.s)+'</div>';
+  h+='<details style="margin-top:8px"><summary>沒有檔案，或檔案讀不出文字？改貼上文字</summary><textarea id="paste" rows="4" placeholder="把報告中供應鏈相關段落貼在這裡"></textarea><div class="row" style="margin-top:6px"><button class="btn ghost sm" id="paste-add">加入分析</button></div></details></section>';
+  if(!has){ h+='<div class="note info sec">上傳報告書後，這裡會直接顯示完整度分數、各構面比較，以及需要補強的地方。</div>'; view.innerHTML=h; return; }
+  h+='<div class="grid sec"><section class="panel" id="sum"></section><section class="panel" id="radar"></section></div>';
+  h+='<section class="panel sec" id="gaps"></section>';
+  h+='<section class="panel sec"><details><summary>逐題結果與原文依據（'+ALL.length+' 題，判斷不準可直接改）</summary>';
+  DIMS.forEach(function(d){
+    h+='<div id="dim-'+d.k+'" style="margin-top:14px"><b>'+d.k+'　'+esc(d.name)+'</b><div class="small">課程對照：'+esc(d.src)+'</div>';
+    d.items.forEach(function(it){
+      var r=c.r[it.id]||{};
+      h+='<div class="item"><div class="q"><span class="id">'+it.id+'</span><div>'+esc(it.q)+'<small>'+esc(it.s)+'</small></div></div><div><div class="rate" role="radiogroup" aria-label="'+it.id+' 評等">';
+      RATE.forEach(function(x){ h+='<label><input type="radio" name="r-'+it.id+'" value="'+x.v+'" data-id="'+it.id+'"'+(r.v===x.v?' checked':'')+'>'+x.t+'</label>'; });
+      h+='</div>'+(r.v>=1&&r.q!=null?'<div style="margin-bottom:4px"><span class="pill '+qLevel(r.q).c+'">品質：'+qLevel(r.q).t+'</span>'+((r.miss&&r.miss.length)?' <span class="small">缺少：'+r.miss.map(function(k){return SIG[k].t;}).join('、')+'</span>':'')+'</div>':'')+'<div class="small" id="ev-'+it.id+'">'+(r.src?'來源：'+esc(r.src)+'　':'')+esc(r.ev||'')+'</div></div></div>';
+    });
+    h+='</div>';
+  });
+  h+='<div class="small" style="margin-top:10px">評等與品質都是文字比對的推估，請對照原文確認。</div></details></section>';
+  view.innerHTML=h; updateAssessSummary();
+}
+function renderFiles(){}
+function refreshAI(){}
+function updateAssessSummary(){
+  var c=C(), a=allScore(c), lv=level(a.pct), qs=qScore(c), ql=qLevel(qs), n2=0,n1=0,n0=0;
+  ALL.forEach(function(i){ var v=getR(c,i.id); if(v===2)n2++; else if(v===1)n1++; else if(v===0)n0++; });
+  var s='<div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="small">揭露完整度（有沒有寫）</div><div class="score-big">'+(a.pct==null?'--':a.pct)+'<span class="small"> / 100</span></div><div style="margin-top:4px"><span class="pill '+lv.c+'">'+lv.t+'</span></div></div><div style="text-align:right"><div class="small">管理品質（寫得好不好）</div><div class="score-big">'+(qs==null?'--':qs)+'<span class="small"> / 100</span></div><div style="margin-top:4px"><span class="pill '+ql.c+'">'+ql.t+'</span></div></div></div>';
+  s+='<div class="row" style="margin-top:10px"><span class="pill good">完整揭露 '+n2+'</span><span class="pill warn">部分揭露 '+n1+'</span><span class="pill bad">未揭露 '+n0+'</span></div><div class="dims">';
+  DIMS.forEach(function(d){
+    var ds=dimScore(c,d.k);
+    var dq=qScore(c,d.k); s+='<div class="dimrow"><span>'+d.k+' '+esc(d.name)+'</span><div class="bar"><i style="width:'+(ds.pct||0)+'%;background:var(--'+(ds.pct==null?'line':(ds.pct>=80?'good':(ds.pct>=50?'warn':'bad')))+')"></i></div><div class="v">'+(ds.pct==null?'--':ds.pct)+' <span class="pill '+qLevel(dq).c+'" style="font-size:11px">'+(dq==null?'—':qLevel(dq).t)+'</span></div></div>';
+  });
+  s+='</div><div class="small" style="margin-top:8px">長條是揭露完整度，右側標籤是該構面的管理品質。品質是把報告內容與平台內建的基準比對（有沒有量化數據、目標、時程、第三方查證、具體作法、涵蓋範圍），仍是文字比對的推估，請對照原文確認。</div>';
+  var el=document.getElementById('sum'); if(!el) return; el.innerHTML=s;
+  document.getElementById('radar').innerHTML='<div class="small" style="margin-bottom:4px">構面雷達圖：'+esc(c.name)+'</div>'+radarSVG([c]);
+  function thin(i){ var r=c.r[i.id]; return r&&r.v===2&&r.q!=null&&r.q<60; }
+  var gaps=ALL.filter(function(i){ return getR(c,i.id)!==2||thin(i); });
+  function rank(i){ var v=getR(c,i.id); return v==null?-1:(v===2?3:v); }
+  gaps.sort(function(x,y){ return rank(x)-rank(y); });
+  function gl(i){ var v=getR(c,i.id), r=c.r[i.id]||{}; var tag=v===0?'<span class="pill bad">未揭露</span>':(v===1?'<span class="pill warn">部分揭露</span>':'<span class="pill warn">有寫但偏薄弱</span>'); var ms=(r.miss||[]).map(function(k){return SIG[k].t;}); return '<div class="gap"><span class="id">'+i.id+'</span><div>'+esc(i.q)+' '+tag+(ms.length&&v>=1?'<div class="fix">內容缺少：'+ms.join('、')+'</div>':'')+'<div class="fix">補強方向：'+esc(i.fix)+'</div></div></div>'; }
+  var g='<h2 style="font-size:17px">優先補強</h2><div class="small" style="margin-bottom:6px">'+(gaps.length?'沒寫、只寫一部分，或有寫但缺少量化與查證的項目（先列沒寫的）。':'')+'</div>';
+  if(!gaps.length) g+='<div class="small">全部項目都有完整揭露。</div>';
+  else { g+=gaps.slice(0,6).map(gl).join(''); if(gaps.length>6) g+='<details style="margin-top:6px"><summary>其餘 '+(gaps.length-6)+' 項</summary>'+gaps.slice(6).map(gl).join('')+'</details>'; }
+  document.getElementById('gaps').innerHTML=g;
+}
+function radarSVG(list){
+  var W=360,H=330,cx=180,cy=165,R=112,n=DIMS.length;
+  function pt(i,r){ var a=-Math.PI/2+i*2*Math.PI/n; return [cx+Math.cos(a)*R*r, cy+Math.sin(a)*R*r]; }
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="各構面完整度雷達圖">';
+  [0.25,0.5,0.75,1].forEach(function(r){
+    var p=[]; for(var i=0;i<n;i++) p.push(pt(i,r).join(','));
+    s+='<polygon points="'+p.join(' ')+'" fill="none" stroke="var(--line)"/><text x="'+(cx+3)+'" y="'+(cy-R*r-2)+'" font-size="9" fill="var(--muted)">'+Math.round(r*100)+'</text>';
+  });
+  for(var i=0;i<n;i++){
+    var e=pt(i,1), l=pt(i,1.2), anchor=l[0]<cx-8?'end':(l[0]>cx+8?'start':'middle');
+    s+='<line x1="'+cx+'" y1="'+cy+'" x2="'+e[0]+'" y2="'+e[1]+'" stroke="var(--line)"/><text x="'+l[0]+'" y="'+(l[1]+4)+'" font-size="11" text-anchor="'+anchor+'" fill="var(--ink)">'+esc(DIMS[i].k+' '+DIMS[i].name.slice(0,6))+'</text>';
+  }
+  var any=false;
+  list.forEach(function(c){
+    if(allScore(c).rated===0) return; any=true;
+    var col=colorOf(c.id), p=[]; DIMS.forEach(function(d,i){ p.push(pt(i,(dimScore(c,d.k).pct||0)/100).join(',')); });
+    s+='<polygon points="'+p.join(' ')+'" fill="'+col+'" fill-opacity="0.14" stroke="'+col+'" stroke-width="2"/>';
+  });
+  if(!any) s+='<text x="'+cx+'" y="'+(cy+4)+'" font-size="12" text-anchor="middle" fill="var(--muted)">尚無評分資料</text>';
+  s+='</svg><div class="legend">'+list.filter(function(c){return allScore(c).rated;}).map(function(c){ return '<span><i class="dot" style="background:'+colorOf(c.id)+'"></i>'+esc(c.name)+'</span>'; }).join('')+'</div>';
+  return s;
+}
+
+/* ----- 公司比較 ----- */
+function carbonStats(c){
+  var rows=c.carbon.rows.filter(function(r){return !r.ex;}), tot=0, sc={1:0,2:0,3:0}, sec=0, flagged=0, vals=[];
+  rows.forEach(function(r){ var v=(r.a===''||r.f===''||r.a==null||r.f==null)?null:(r.a*r.f/1000); vals.push(v); if(v!=null){ tot+=v; sc[r.sc]+=v; if(r.g==='二級'||r.g==='估算') sec+=v; } });
+  rows.forEach(function(r,i){ var v=vals[i]; if(v!=null&&tot>0&&v/tot*100>=3&&(r.g==='二級'||r.g==='估算')) flagged++; });
+  return {n:rows.length, tot:tot, sc:sc, sec:sec, flagged:flagged, s3:rows.some(function(r){return r.sc===3;})};
+}
+function renderCompare(){
+  var h='<section class="panel"><h2 style="font-size:17px;margin-bottom:4px">選擇要比較的公司</h2><div class="small" style="margin-bottom:8px">在「供應鏈完整度檢核」與「碳盤查試算」分頁分析過的公司，結果都會同步出現在這裡，勾選後比較。</div><div class="sel">';
+  S.cos.forEach(function(c){
+    var a=allScore(c), cs=carbonStats(c);
+    h+='<label><input type="checkbox" data-sel="'+c.id+'"'+(S.sel.indexOf(c.id)>=0?' checked':'')+'><i class="dot" style="background:'+colorOf(c.id)+'"></i><span class="nm">'+esc(c.name||'未命名')+'</span><span class="small">檢核 '+a.rated+'/'+a.n+'　碳排 '+(cs.n?cs.n+' 列':'未填')+'</span><span class="cell '+cellCls(a.pct)+'">'+(a.pct==null?'--':a.pct)+'</span></label>';
+  });
+  h+='</div><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="sel-all">全選</button><button class="btn ghost sm" id="sel-none">全部取消</button><button class="btn ghost sm" id="go-add">＋ 新增公司並上傳報告書</button></div></section>';
+  var list=S.cos.filter(function(c){return S.sel.indexOf(c.id)>=0;});
+  if(!list.length){ view.innerHTML=h+'<div class="note info sec">勾選至少一間公司，就會顯示比較結果。</div>'; return; }
+  h+='<section class="panel sec"><h2 style="font-size:17px;margin-bottom:8px">各構面完整度比較（0–100）</h2><div class="scroll"><table><thead><tr><th>構面</th>';
+  list.forEach(function(c){ h+='<th class="n"><i class="dot" style="background:'+colorOf(c.id)+';margin-right:4px"></i>'+esc(c.name)+'</th>'; });
+  h+='</tr></thead><tbody>';
+  DIMS.forEach(function(d){ h+='<tr><td>'+d.k+' '+esc(d.name)+'</td>'; list.forEach(function(c){ var ds=dimScore(c,d.k); h+='<td class="n"><span class="cell '+cellCls(ds.pct)+'">'+(ds.pct==null?'--':ds.pct)+'</span></td>'; }); h+='</tr>'; });
+  h+='<tr><td><b>整體</b></td>'; list.forEach(function(c){ var a=allScore(c); h+='<td class="n"><span class="cell '+cellCls(a.pct)+'"><b>'+(a.pct==null?'--':a.pct)+'</b></span></td>'; });
+  h+='</tr><tr><td><b>管理品質</b></td>'; list.forEach(function(c){ var q=qScore(c), l=qLevel(q); h+='<td class="n"><span class="cell '+(q==null?'none':(q>=70?'good':(q>=45?'warn':'bad')))+'"><b>'+(q==null?'--':q)+'</b></span> <span class="small">'+(q==null?'':l.t)+'</span></td>'; });
+  h+='</tr><tr><td class="small">評估進度</td>'; list.forEach(function(c){ var a=allScore(c); h+='<td class="n small">'+a.rated+'/'+a.n+'</td>'; });
+  h+='</tr><tr><td class="small">級距</td>'; list.forEach(function(c){ var l=level(allScore(c).pct); h+='<td class="n"><span class="pill '+l.c+'">'+l.t+'</span></td>'; });
+  h+='</tr></tbody></table></div><div class="legend"><span><i class="cell good">80+</i>大致完善</span><span><i class="cell warn">50–79</i>有缺口</span><span><i class="cell bad">&lt;50</i>明顯待補</span><span>分數只計已評項目，進度未滿時只是初步結果</span></div></section>';
+  h+='<section class="panel sec"><h2 style="font-size:17px">雷達圖</h2><div style="max-width:460px">'+radarSVG(list)+'</div></section>';
+  // 逐題對照
+  h+='<section class="panel sec"><details><summary>逐題對照（'+ALL.length+' 題）</summary><div class="scroll" style="margin-top:8px"><table><thead><tr><th>題</th><th>檢核項目</th>';
+  list.forEach(function(c){ h+='<th>'+esc(c.name)+'</th>'; });
+  h+='</tr></thead><tbody>';
+  ALL.forEach(function(it){
+    h+='<tr><td class="small">'+it.id+'</td><td>'+esc(it.q)+'</td>';
+    list.forEach(function(c){ var r=c.r[it.id], v=r&&r.v!=null?r.v:null; h+='<td><span class="rt '+(v==null?'rn':'r'+v)+'" title="'+esc(r&&r.ev?r.ev:'')+'">'+(v==null?'–':['未','部分','完整'][v])+'</span></td>'; });
+    h+='</tr>';
+  });
+  h+='</tbody></table></div><div class="small" style="margin-top:6px">把滑鼠移到評等上，可以看到證據摘要。</div></details></section>';
+  // 共同缺口
+  if(list.length>=2){
+    var rows=[];
+    ALL.forEach(function(i){ var done=0,low=0; list.forEach(function(c){ var v=getR(c,i.id); if(v!=null){done++; if(v<2) low++;} }); if(done>=2&&low>0) rows.push({i:i,low:low,done:done}); });
+    rows.sort(function(a,b){ return (b.low/b.done)-(a.low/a.done)||b.low-a.low; });
+    h+='<section class="panel sec"><h2 style="font-size:17px;margin-bottom:6px">共同缺口</h2><div class="small" style="margin-bottom:6px">勾選的公司中，至少兩家已評分的項目裡，評為未揭露或部分揭露的比例由高到低（前 12 項）。</div>';
+    if(!rows.length) h+='<div class="small">目前沒有共同缺口，或評分資料還不夠。</div>';
+    rows.slice(0,12).forEach(function(r){ h+='<div class="gap"><span class="id">'+r.i.id+'</span><div>'+esc(r.i.q)+' <span class="pill warn">'+r.low+' / '+r.done+' 家未完整</span></div></div>'; });
+    h+='</section>';
+  }
+  // 碳盤查比較
+  h+='<section class="panel sec"><h2 style="font-size:17px;margin-bottom:6px">碳盤查比較（tCO₂e）</h2><div class="small" style="margin-bottom:8px">來自各公司「碳盤查試算」分頁；仍是示意的預設列不計入。公司規模不同，總量不能直接比好壞，請搭配營收或產量換算。</div><div class="scroll"><table><thead><tr><th>項目</th>';
+  list.forEach(function(c){ h+='<th class="n">'+esc(c.name)+'</th>'; });
+  h+='</tr></thead><tbody>';
+  var st=list.map(carbonStats);
+  function rowc(label,fn,cls){ h+='<tr><td'+(cls?' class="small"':'')+'>'+label+'</td>'; st.forEach(function(s,i){ h+='<td class="n">'+(s.n?fn(s,list[i]):'<span class="small">未填</span>')+'</td>'; }); h+='</tr>'; }
+  rowc('總排放量',function(s){return '<b>'+fmt(s.tot,1)+'</b>';});
+  rowc('範疇一',function(s){return fmt(s.sc[1],1);});
+  rowc('範疇二',function(s){return fmt(s.sc[2],1);});
+  rowc('範疇三',function(s){return s.s3?fmt(s.sc[3],1):'<span class="small">未列入</span>';});
+  rowc('範疇構成',function(s){ if(s.tot<=0) return '--'; var cl=['#0d7c8a','#c2571a','#6b4fb3']; return '<div class="stack" title="範疇一／二／三">'+[1,2,3].map(function(n,i){ return '<i style="width:'+(s.sc[n]/s.tot*100)+'%;background:'+cl[i]+'"></i>'; }).join('')+'</div>'; });
+  rowc('二級與估算數據占比',function(s){ return s.tot>0?fmt(s.sec/s.tot*100,1)+'%':'--'; },1);
+  rowc('顯著項目仍用二級數據',function(s){return s.flagged+' 項';},1);
+  h+='</tbody></table></div><div class="legend"><span><i class="dot" style="background:#0d7c8a"></i>範疇一</span><span><i class="dot" style="background:#c2571a"></i>範疇二</span><span><i class="dot" style="background:#6b4fb3"></i>範疇三</span></div></section>';
+  view.innerHTML=h;
+}
+
+/* ----- 碳盤查 ----- */
+function renderCarbon(){
+  var c=C(), cb=c.carbon, h=companyBar();
+  h+='<section class="panel"><h2 style="font-size:17px;margin-bottom:2px">上傳這間公司的碳盤查報告書（目前公司：'+esc(c.name)+'）</h2><div class="small" style="margin-bottom:8px">支援 PDF、Word、Excel、CSV、PowerPoint、網頁與文字檔，可一次選多個檔案（溫室氣體盤查報告、永續報告書的排放章節皆可）。平台會找出範疇一、二、三的排放量並換算成 tCO₂e；分析在你的瀏覽器裡完成，檔案不會上傳。</div>'+
+   '<div class="drop" id="cdrop" data-kind="c"><b>把檔案拖到這裡，或</b><input type="file" id="cfile-in" multiple accept=".pdf,.docx,.xlsx,.xls,.csv,.pptx,.html,.htm,.txt,.md,.json" style="display:none"><button class="btn" id="cpick">選擇檔案</button></div><ul class="files">'+filesHtml(c.cfiles,'c',CTEXTS,c)+'</ul><div class="status" id="cstat2">'+esc(MSG.c)+'</div></section>';
+  var has=cb.rows.length>0;
+  if(!has) h+='<div class="note info sec">上傳報告書後，這裡會直接顯示範疇一、二、三的排放量與占比。找不到數字時，可在下方手動新增。</div>';
+  h+='<div class="kpis sec" id="kpis"></div>';
+  h+='<section class="panel"><details'+(S.cdet?' open':'')+' id="cdet"><summary>逐筆排放量與原文位置（可修正或手動新增）</summary><div class="scroll" style="margin-top:8px"><table><thead><tr><th>排放源</th><th>範疇</th><th>類別</th><th class="n">活動數據</th><th>單位</th><th class="n">係數 kgCO₂e／單位</th><th>來源與備註</th><th>數據等級</th><th class="n">tCO₂e</th><th class="n">占比</th><th>標記</th><th></th></tr></thead><tbody id="crows"></tbody></table></div>';
+  h+='<div class="row" style="margin-top:10px"><button class="btn sm" id="addrow">新增一列</button></div>';
+  h+='<div class="small" style="margin-top:8px">自動擷取的數字係數固定為 1000 kgCO₂e／tCO₂e。排除門檻 0.5%、顯著性門檻 3%；二級或估算數據的顯著項目建議改用一級或特定廠址數據。</div></details></section>';
+  view.innerHTML=h; buildCarbonRows(); updateCarbon();
+}
+function buildCarbonRows(){
+  var c=C(), tb=document.getElementById('crows');
+  tb.innerHTML=c.carbon.rows.map(function(r,i){
+    return '<tr>'+
+     '<td><input class="cname" type="text" data-crow="'+i+'" data-f="n" value="'+esc(r.n)+'" aria-label="排放源"></td>'+
+     '<td><select data-crow="'+i+'" data-f="sc" aria-label="範疇"><option value="1"'+(r.sc==1?' selected':'')+'>1</option><option value="2"'+(r.sc==2?' selected':'')+'>2</option><option value="3"'+(r.sc==3?' selected':'')+'>3</option></select></td>'+
+     '<td><input class="cname" type="text" data-crow="'+i+'" data-f="cat" value="'+esc(r.cat)+'" aria-label="類別"></td>'+
+     '<td><input class="cin" type="number" step="any" data-crow="'+i+'" data-f="a" value="'+esc(r.a)+'" aria-label="活動數據"></td>'+
+     '<td><input class="cin" type="text" data-crow="'+i+'" data-f="u" value="'+esc(r.u)+'" aria-label="單位"></td>'+
+     '<td><input class="cin" type="number" step="any" data-crow="'+i+'" data-f="f" value="'+esc(r.f)+'" aria-label="排放係數"></td>'+
+     '<td><input class="cname" type="text" data-crow="'+i+'" data-f="fs" value="'+esc(r.fs)+'" aria-label="係數來源"></td>'+
+     '<td><select data-crow="'+i+'" data-f="g" aria-label="數據等級">'+GRADES.map(function(g){return '<option'+(r.g===g?' selected':'')+'>'+g+'</option>';}).join('')+'</select></td>'+
+     '<td class="n" id="ct-'+i+'">--</td><td class="n" id="cp-'+i+'">--</td><td class="flagtxt" id="cf-'+i+'"></td>'+
+     '<td><button class="btn ghost sm" data-del="'+i+'" aria-label="刪除此列">刪除</button></td></tr>';
+  }).join('');
+}
+function carbonInput(t){
+  var c=C(), i=+t.dataset.crow, f=t.dataset.f, r=c.carbon.rows[i]; if(!r) return;
+  if(f==='a'||f==='f') r[f]=t.value===''?'':+t.value; else if(f==='sc') r[f]=+t.value; else r[f]=t.value;
+  delete r.ex; save(); updateCarbon();
+}
+function updateCarbon(){
+  var c=C(), rows=c.carbon.rows, tot=0, sc={1:0,2:0,3:0}, gr={}, vals=[];
+  rows.forEach(function(r){ var v=(r.a===''||r.f==='')?null:(r.a*r.f/1000); vals.push(v); if(v!=null){ tot+=v; sc[r.sc]+=v; gr[r.g]=(gr[r.g]||0)+v; } });
+  var flagged=0, s3=0;
+  rows.forEach(function(r,i){
+    var v=vals[i], p=(v!=null&&tot>0)?v/tot*100:null, fl=[]; if(r.sc==3) s3++;
+    if(p!=null){
+      if(p<0.5) fl.push('低於 0.5% 排除門檻，可簡易量化');
+      else if(p>=3){ fl.push('達 3% 顯著性門檻'); if(r.g==='二級'||r.g==='估算'){ fl.push('建議改用一級或特定廠址數據'); flagged++; } }
+    }
+    var a=document.getElementById('ct-'+i), b=document.getElementById('cp-'+i), f=document.getElementById('cf-'+i);
+    if(a) a.textContent=fmt(v,3); if(b) b.textContent=p==null?'--':fmt(p,2)+'%'; if(f) f.textContent=fl.join('；');
+  });
+  var k='<div class="kpi"><div class="l">總排放量 tCO₂e</div><div class="v">'+fmt(tot,2)+'</div></div>';
+  [1,2,3].forEach(function(n){ k+='<div class="kpi"><div class="l">範疇'+n+' tCO₂e'+(tot>0?'（'+fmt(sc[n]/tot*100,1)+'%）':'')+'</div><div class="v">'+fmt(sc[n],2)+'</div></div>'; });
+  var sec=(gr['二級']||0)+(gr['估算']||0);
+  k+='<div class="kpi"><div class="l">二級與估算數據占比</div><div class="v">'+(tot>0?fmt(sec/tot*100,1)+'%':'--')+'</div></div><div class="kpi"><div class="l">顯著項目仍用二級數據</div><div class="v">'+flagged+' 項</div></div>';
+  if(!s3) k+='<div class="kpi" style="grid-column:1/-1;border-color:var(--warn)"><div class="l">提醒</div><div>尚未列入範疇三。供應鏈被客戶要求的多半是產品碳足跡（ISO 14067），建議補上上游採購與運輸類別。</div></div>';
+  if(tot>0){ var cl=['#0d7c8a','#c2571a','#6b4fb3']; k+='<div style="grid-column:1/-1"><div class="stack" style="height:16px">'+[1,2,3].map(function(n,i){ return '<i style="width:'+(sc[n]/tot*100)+'%;background:'+cl[i]+'"></i>'; }).join('')+'</div><div class="legend"><span><i class="dot" style="background:#0d7c8a"></i>範疇一</span><span><i class="dot" style="background:#c2571a"></i>範疇二</span><span><i class="dot" style="background:#6b4fb3"></i>範疇三</span></div></div>'; }
+  var el=document.getElementById('kpis'); if(!el) return; if(!rows.length){ el.innerHTML=''; return; } el.innerHTML=k;
+}
+
+/* ===== 事件 ===== */
+function setStat(id,msg,err){ var el=document.getElementById(id); if(el){ el.textContent=msg||''; el.className='status'+(err?' err':''); } }
+function guessName(fname, chunks){
+  var m=null, pat=/([\u4e00-\u9fa5A-Za-z0-9\-&]{2,14}(?:股份有限公司|有限公司))/;
+  for(var i=0;i<Math.min(chunks.length,6)&&!m;i++){ m=chunks[i].text.match(pat); }
+  if(m){ var n=m[1].replace(/股份有限公司|有限公司/,'').replace(/^(本|該|之|及|與|及其|為|由|在|對|的)+/,''); if(n.length>=2) return n; }
+  var f=String(fname).replace(/\.[^.]+$/,'').replace(/[_\-\s]*(20\d\d|1\d\d)\s*年?(度)?/g,' ').replace(/永續報告書|永續報告|企業社會責任報告書|ESG報告書?|碳盤查報告書?|溫室氣體盤查報告書?|盤查報告書?|報告書|年報|中文版|繁體|版|report|sustainability/ig,' ').replace(/[_\-()（）]+/g,' ').trim();
+  return f.length>=2?f.slice(0,20):'';
+}
+function autoName(c, fname, chunks){
+  if(!c.nameAuto) return;
+  var g=guessName(fname,chunks); if(!g) return;
+  c.name=g; var el=document.getElementById('f-name'); if(el) el.value=g;
+  var sel=document.getElementById('co-pick'); if(sel&&sel.selectedOptions[0]) sel.selectedOptions[0].textContent=g;
+}
+var KIND={
+  s:{store:function(){return TEXTS;}, files:'files', stat:'ustat'},
+  c:{store:function(){return CTEXTS;}, files:'cfiles', stat:'cstat2'}
+};
+async function handleFiles(files, kind){
+  kind=kind||'s'; var K_=KIND[kind], store=K_.store(), c=C(), id=c.id; files=Array.prototype.slice.call(files); if(!files.length) return;
+  store[id]=store[id]||[];
+  for(var i=0;i<files.length;i++){
+    var f=files[i];
+    try{
+      setStat(K_.stat,'讀取 '+f.name+'…');
+      var ch=await extractFile(f,function(m){ setStat(K_.stat,f.name+'：'+m); });
+      if(!ch.length||ch.join('').length===0) throw new Error('讀不到文字（可能是掃描圖片，請改貼上文字）');
+      ch.forEach(function(x){ store[id].push(x); });
+      c[K_.files]=c[K_.files].filter(function(x){return x.name!==f.name;}); c[K_.files].push({name:f.name,segs:ch.length});
+      autoName(c,f.name,ch);
+      save();
+    }catch(err){ setStat(K_.stat,f.name+'：'+(err&&err.message?err.message:'讀取失敗'),true); return; }
+  }
+  if(kind==='c'){
+    var lr=localCarbon(CTEXTS[id]||[]);
+    c.carbon.rows=c.carbon.rows.filter(function(x){return String(x.fs).indexOf('關鍵字擷取')<0;}).concat(lr);
+    var yr=findYear(CTEXTS[id]||[]); if(yr&&!c.carbon.year) c.carbon.year=yr;
+    MSG.c=lr.length?'已找到 '+lr.length+' 筆排放量（範疇 '+lr.map(function(x){return x.sc;}).join('、')+'），請對照原文確認單位與年度。':'沒有找到明確的排放量數字（可能是圖片或表格版面），請在下方手動新增。';
+    save(); if(S.active===id && S.tab==='carbon') renderCarbon();
+    return;
+  }
+  applyScan(c); save();
+  MSG.s='已讀取 '+TEXTS[id].length+' 段文字並完成分析；這是關鍵字比對的初評，請看逐題依據確認。';
+  if(S.active===id && S.tab==='assess') renderAssess();
+}
+function findYear(chunks){ for(var i=0;i<chunks.length;i++){ var m=chunks[i].text.match(/(20\d\d)\s*年(?:度)?(?:溫室氣體|排放|盤查)?/); if(m) return m[1]; } return ''; }
+function localCarbon(chunks){
+  var defs=[[1,'範疇一（直接排放）',/(?:範疇\s*(?:一|1)|scope\s*1)/gi],[2,'範疇二（能源間接排放）',/(?:範疇\s*(?:二|2)|scope\s*2)/gi],[3,'範疇三（其他間接排放）',/(?:範疇\s*(?:三|3)|scope\s*3)/gi]];
+  var UN={'萬公噸':1e4,'萬噸':1e4,'千公噸':1e3,'公噸':1,'噸':1,'tco2e':1,'tco₂e':1,'t':1,'ton':1,'tons':1,'tonnes':1,'kt':1e3,'ktco2e':1e3,'mt':1e6,'mtco2e':1e6};
+  var numRe=/([0-9]{1,3}(?:[,，][0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)\s*(萬公噸|千公噸|公噸|萬噸|噸|ktco2e|mtco2e|tco2e|tco₂e|kt|mt|tonnes|tons|ton|t)?/gi;
+  var rows=[];
+  defs.forEach(function(d){
+    for(var i=0;i<chunks.length;i++){
+      var t=chunks[i].text.replace(/\s+/g,' '); d[2].lastIndex=0; var m;
+      while((m=d[2].exec(t))){
+        var seg=t.slice(m.index+m[0].length, m.index+m[0].length+90).replace(/範疇\s*[一二三123][\s\S]*$/,''), nm; numRe.lastIndex=0;
+        while((nm=numRe.exec(seg))){
+          var raw=nm[1].replace(/[,，]/g,''), v=parseFloat(raw), u=nm[2]?nm[2].toLowerCase():'';
+          var hasSep=/[,，]/.test(nm[1]);
+          if(!isFinite(v)||v<=0) continue;
+          if(!u && !hasSep && v>=1990 && v<=2100) continue;      // 年份
+          if(!u && !hasSep && v<10) continue;                    // 序號、類別編號
+          if(/^[0-9]+$/.test(raw) && !u && !hasSep && raw.length<4) continue;
+          var f=UN[u]||1, val=v*f, note=u?'':'（原文沒寫單位，暫當公噸）';
+          rows.push({n:d[1],sc:d[0],cat:'',a:val,u:'tCO₂e',f:1000,fs:'報告書揭露值（關鍵字擷取，待確認）：'+chunks[i].file+' '+chunks[i].loc+note,g:'報告揭露'});
+          return;
+        }
+      }
+    }
+  });
+  return rows;
+}
+view.addEventListener('click',function(e){
+  var t=e.target;
+  if(t.id==='pick'){ document.getElementById('file-in').click(); return; }
+  if(t.id==='cpick'){ document.getElementById('cfile-in').click(); return; }
+  if(t.id==='co-add'){ var id='c'+(S.next++); S.cos.push(newCompany(id,'公司 '+(S.cos.length+1))); S.active=id; save(); render(); return; }
+  if(t.id==='co-del'){ if(t.dataset.armed){ var cid=C().id; S.cos=S.cos.filter(function(x){return x.id!==cid;}); S.sel=S.sel.filter(function(x){return x!==cid;}); delete TEXTS[cid]; delete CTEXTS[cid]; S.active=S.cos[0].id; save(); render(); } else { t.dataset.armed='1'; t.textContent='再按一次確認刪除'; } return; }
+  if(t.dataset.rmfile!=null){ var c=C(), kk=t.dataset.kind==='c', arr=kk?c.cfiles:c.files, st=kk?CTEXTS:TEXTS, f=arr[+t.dataset.rmfile]; if(f){ if(st[c.id]) st[c.id]=st[c.id].filter(function(x){return x.file!==f.name;}); arr.splice(+t.dataset.rmfile,1);
+    if(kk){ c.carbon.rows=c.carbon.rows.filter(function(x){return String(x.fs).indexOf('關鍵字擷取')<0;}).concat(localCarbon(CTEXTS[c.id]||[])); MSG.c=''; save(); renderCarbon(); }
+    else { Object.keys(c.r).forEach(function(k){ if(c.r[k].by!=='user') delete c.r[k]; }); if((TEXTS[c.id]||[]).length) applyScan(c); MSG.s=''; save(); renderAssess(); } } return; }
+  if(t.id==='paste-add'){ var ta=document.getElementById('paste'), txt=ta.value.trim(); if(!txt) return; var c2=C(); TEXTS[c2.id]=TEXTS[c2.id]||[]; var ch=splitChunks('貼上文字',undefined,txt); ch.forEach(function(x){ x.n=norm(x.text); TEXTS[c2.id].push(x); }); c2.files.push({name:'貼上文字',segs:ch.length}); applyScan(c2); save(); MSG.s='已加入貼上的文字並完成分析。'; renderAssess(); return; }
+  if(t.id==='addrow'){ C().carbon.rows.push({n:'',sc:3,cat:'',a:'',u:'',f:'',fs:'',g:'二級'}); S.cdet=1; save(); renderCarbon(); return; }
+  var d=t.closest('[data-del]'); if(d){ C().carbon.rows.splice(+d.dataset.del,1); S.cdet=1; save(); renderCarbon(); return; }
+  var j=t.closest('[data-jump]'); if(j){ var el=document.getElementById('dim-'+j.dataset.jump); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); return; }
+  if(t.id==='sel-all'){ S.sel=S.cos.map(function(x){return x.id;}); save(); renderCompare(); return; }
+  if(t.id==='sel-none'){ S.sel=[]; save(); renderCompare(); return; }
+  if(t.id==='go-add'){ var id2='c'+(S.next++); S.cos.push(newCompany(id2,'公司 '+(S.cos.length+1))); S.active=id2; S.tab='assess'; save(); render(); window.scrollTo(0,0); return; }
+});
+view.addEventListener('change',function(e){
+  var t=e.target, c=C();
+  if(t.id==='co-pick'){ S.active=t.value; save(); render(); return; }
+  if(t.id==='file-in'){ handleFiles(t.files,'s'); t.value=''; return; }
+  if(t.id==='cfile-in'){ handleFiles(t.files,'c'); t.value=''; return; }
+  if(t.type==='radio' && t.dataset.id){ var r=(c.r[t.dataset.id]=c.r[t.dataset.id]||{}); r.v=+t.value; r.by='user'; save(); updateAssessSummary(); return; }
+  if(t.dataset && t.dataset.sel){ var i=S.sel.indexOf(t.dataset.sel); if(t.checked&&i<0) S.sel.push(t.dataset.sel); if(!t.checked&&i>=0) S.sel.splice(i,1); save(); renderCompare(); return; }
+  if(t.dataset && t.dataset.crow!=null && t.tagName==='SELECT') carbonInput(t);
+});
+view.addEventListener('input',function(e){
+  var t=e.target, c=C();
+  if(t.id==='f-name'){ c.name=t.value; c.nameAuto=false; save(); var sel=document.getElementById('co-pick'); if(sel&&sel.selectedOptions[0]) sel.selectedOptions[0].textContent=(t.value||'未命名'); var rad=document.getElementById('radar'); if(rad&&rad.firstChild) rad.firstChild.textContent='構面雷達圖：'+t.value; }
+  else if(t.id==='f-note'){ c.note=t.value; save(); }
+  else if(t.id==='c-year'){ c.carbon.year=t.value; save(); }
+  else if(t.dataset && t.dataset.crow!=null && t.tagName==='INPUT') carbonInput(t);
+});
+view.addEventListener('dragover',function(e){ var d=e.target.closest('.drop'); if(d){ e.preventDefault(); d.classList.add('over'); } });
+view.addEventListener('dragleave',function(e){ var d=e.target.closest('.drop'); if(d) d.classList.remove('over'); });
+view.addEventListener('drop',function(e){ var d=e.target.closest('.drop'); if(d){ e.preventDefault(); d.classList.remove('over'); handleFiles(e.dataTransfer.files, d.dataset.kind||'s'); } });
+
+function boot(){ if(hot && hot.ready){ hot.ready(function(d){ if(d && d.cos && d.cos.length){ S=d; fixState(); } render(); }); } else render(); }
+boot();
+</script>
+</body>
+</html>
